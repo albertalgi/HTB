@@ -43,27 +43,27 @@
 
 ### 1. Dynamic analysis
 The application shows an error popup right after starting up. In the background, an input text area can be seen, where the app expects a secret string that is not known.
-![[Pasted image 20261209183359.png]]
+![](Pasted%20image%2020261209183359.png)
 When the popup is closed, the app exits. No suspicious network logs were generated from the application.
-![[Pasted image 20261209183458.png]]
+![](Pasted%20image%2020261209183458.png)
 ### 2. Static analysis
 Since the APK is provided, let's analyze it with JADX. Once loaded, the app entry point is found.
-![[Pasted image 20261209183830.png]]
+![](Pasted%20image%2020261209183830.png)
 Analyzing the entry point, which is called MainActivity, shows that a custom native library is loaded when the activity is used (static clause). It also has the same root and debug checks as the Uncrackable 1 challenge.
-![[Pasted image 20261209184204.png]]
+![](Pasted%20image%2020261209184204.png)
 Root checks:
-![[Pasted image 20261209184612.png]]
+![](Pasted%20image%2020261209184612.png)
 Debug check:
-![[Pasted image 20261209184637.png]]
+![](Pasted%20image%2020261209184637.png)
 ### 3. Bypassing root and debug detection with Frida
 As seen in the static analysis section, the app uses the same Java-layer root and debug checks as the Uncrackable 1 challenge. The same hook script will be adapted and used. Once the environment checks are bypassed, no error popup is displayed and we can now test the expected secret string.
-![[Pasted image 20261209184952.png]]
+![](Pasted%20image%2020261209184952.png)
 If a random string is entered in the text area, a popup with an error message is shown.
-![[Pasted image 20261209185139.png]]
+![](Pasted%20image%2020261209185139.png)
 ### 4. Recovering the secret string
 Just like the Uncrackable 1 challenge, the app has a function that checks the input string against the actual secret string.
-![[Pasted image 20261209185342.png]]
-The difference is that it carries out the actual comparison in the native layer in the already spotted libfoo.so native library. Since the native function is wrapped in a Java function that returns a boolean, this could be bypassed just by hooking the Java function to force a "true" value. However, for the sake of the challenge, the native layer will be analyzed first using Ghidra.![[Pasted image 20261209185431.png]]
+![](Pasted%20image%2020261209185342.png)
+The difference is that it carries out the actual comparison in the native layer in the already spotted libfoo.so native library. Since the native function is wrapped in a Java function that returns a boolean, this could be bypassed just by hooking the Java function to force a "true" value. However, for the sake of the challenge, the native layer will be analyzed first using Ghidra.![](Pasted%20image%2020261209185431.png)
 ### 4.1 Analyzing the native library `libfoo.so`
 To get the native library, *apktool* was used with the command:
 
@@ -72,16 +72,16 @@ apktool d UnCrackable-Level2.apk
 ```
 
 Once retrieved and loaded in Ghidra using the default analysis options, the native "bar" function is found, named with the typical Java_\<packagename>_\<Class>_\<MethodName> pattern. The suspicious `Thanks for all the fish` string is spotted.
-![[Pasted image 20261209190614.png]]
+![](Pasted%20image%2020261209190614.png)
 
-Applying the JNIEnv type to the first parameter of the function:![[Pasted image 20261209192928.png]]
+Applying the JNIEnv type to the first parameter of the function:![](Pasted%20image%2020261209192928.png)
 In the previous figure it can be observed that the spotted string is copied to the *local_50* variable which is then compared with the byte array received from the Java layer (param3).
 
 When the spotted string is entered in the text box, the app shows a success popup.
-![[Pasted image 20261209193219.png]]
+![](Pasted%20image%2020261209193219.png)
 
 However, let's try to force the return value of the native function to true regardless of the input string using Frida. The hooked address is `0xdac` as it is the address where the `bar` function starts.
-![[Pasted image 20261209200221.png]]
+![](Pasted%20image%2020261209200221.png)
 ## Frida script (`hook.js`)
 
 Full source: [`hook.js`](../hook.js)
